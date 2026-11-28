@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3efe6">
+  <meta name="description" content="小账本——简洁好用的记账网页，数据保存在本地。">
+  <title>小账本</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232a6b5a'/%3E%3Cpath d='M8 10h16v2H8zm0 5h12v2H8zm0 5h16v2H8z' fill='%23fffdf8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>小账本</h1>
+        <p>把每一笔都记清楚</p>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="btn-import" class="ghost-btn" aria-label="导入 CSV">导入</button>
+        <button type="button" id="btn-export" class="ghost-btn" aria-label="导出 CSV">导出</button>
+      </div>
+    </header>
+
+    <section class="month-bar" aria-label="选择月份">
+      <button type="button" id="prev-month" class="icon-btn" aria-label="上个月">‹</button>
+      <div class="month-center">
+        <h2 id="month-label">—</h2>
+        <button type="button" id="this-month" class="text-btn" hidden>回到本月</button>
+      </div>
+      <button type="button" id="next-month" class="icon-btn" aria-label="下个月">›</button>
+    </section>
+
+    <section class="summary" aria-label="本月汇总">
+      <article class="sum-card income">
+        <span>收入</span>
+        <strong id="sum-income">¥0.00</strong>
+      </article>
+      <article class="sum-card expense">
+        <span>支出</span>
+        <strong id="sum-expense">¥0.00</strong>
+      </article>
+      <article class="sum-card balance">
+        <span>结余</span>
+        <strong id="sum-balance">¥0.00</strong>
+      </article>
+    </section>
+
+    <section class="charts">
+      <article class="card">
+        <h3>支出分类</h3>
+        <div class="chart-wrap">
+          <canvas id="chart-category" aria-label="本月支出分类饼图"></canvas>
+          <p class="chart-empty" id="cat-empty">本月还没有支出记录</p>
+        </div>
+      </article>
+      <article class="card">
+        <h3>每日趋势</h3>
+        <div class="chart-wrap chart-wrap-wide">
+          <canvas id="chart-trend" aria-label="本月每日收支趋势图"></canvas>
+          <p class="chart-empty" id="trend-empty">本月还没有记账</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="list-section">
+      <div class="list-head">
+        <h3>本月明细</h3>
+        <span id="list-count" class="muted">0 笔</span>
+      </div>
+      <ul id="entry-list" class="entry-list"></ul>
+      <p id="list-empty" class="empty-hint">这个月还没有记账，点下方按钮记一笔吧。</p>
+    </section>
+  </div>
+
+  <button type="button" id="fab" class="fab">＋ 记一笔</button>
+
+  <div id="sheet-overlay" class="overlay" hidden>
+    <form id="entry-form" class="sheet" novalidate>
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h2 id="form-title">记一笔</h2>
+
+      <div class="type-toggle" role="radiogroup" aria-label="类型">
+        <label class="seg expense">
+          <input type="radio" name="type" value="expense" checked>
+          <span>支出</span>
+        </label>
+        <label class="seg income">
+          <input type="radio" name="type" value="income">
+          <span>收入</span>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>金额（元）</span>
+        <div class="amount-wrap">
+          <span class="yen">¥</span>
+          <input id="amount" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="99999999.99" placeholder="0.00" required>
+        </div>
+        <p class="field-error" id="err-amount" hidden></p>
+      </label>
+
+      <div class="field">
+        <span>分类</span>
+        <div id="category-chips" class="chips" role="group" aria-label="分类"></div>
+        <input type="hidden" id="category" name="category" value="">
+        <p class="field-error" id="err-category" hidden></p>
+      </div>
+
+      <label class="field">
+        <span>日期</span>
+        <input id="date" name="date" type="date" required>
+        <p class="field-error" id="err-date" hidden></p>
+      </label>
+
+      <label class="field">
+        <span>备注 <em>（选填）</em></span>
+        <input id="note" name="note" type="text" maxlength="80" placeholder="例如：午餐、地铁">
+        <p class="field-error" id="err-note" hidden></p>
+      </label>
+
+      <div class="sheet-actions">
+        <button type="button" id="btn-cancel" class="ghost-btn">取消</button>
+        <button type="submit" id="btn-save" class="primary-btn">保存</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="confirm-overlay" class="overlay" hidden>
+    <div class="confirm-card" role="dialog" aria-labelledby="confirm-title" aria-modal="true">
+      <h2 id="confirm-title">删除这笔记录？</h2>
+      <p>删除后无法恢复。</p>
+      <div class="sheet-actions">
+        <button type="button" id="btn-confirm-cancel" class="ghost-btn">取消</button>
+        <button type="button" id="btn-confirm-delete" class="danger-btn">删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden role="status"></div>
+  <input type="file" id="import-file" accept=".csv,text/csv,text/plain" hidden>
+
+  <noscript>请开启 JavaScript 后使用小账本。</noscript>
+</body>
+</html>
